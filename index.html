@@ -200,12 +200,23 @@
 
         // Per-type Gita counts (raw books) for the hovered week (2026 only).
         const GITA_TYPES = ['Small', 'Medium', 'Premium', 'Indian', 'Arabic'];
+
+        // Cumulative raw Gita count (unweighted: every book = 1) up to the end of each week.
+        const rawCum = [];
+        let rawRun = 0;
+        (breakdown2026 || []).forEach((b, i) => {
+            if (b) rawRun += Object.values(b).reduce((s, n) => s + (Number(n) || 0), 0);
+            rawCum[i] = b ? rawRun : null;
+        });
+
         const breakdownLines = i => {
             const k = points[i].week;
             const b = k >= 1 && breakdown2026 && breakdown2026[k - 1];
             if (!b) return [];
             const types = GITA_TYPES.concat(Object.keys(b).filter(t => !GITA_TYPES.includes(t)));
-            return types.filter(t => b[t]).map(t => `      ${t}: ${nf.format(b[t])}`);
+            const lines = types.filter(t => b[t]).map(t => `      ${t}: ${nf.format(b[t])}`);
+            if (rawCum[k - 1] != null) lines.push(`      Gitas distributed so far: ${nf.format(rawCum[k - 1])}`);
+            return lines;
         };
 
         // Stats
