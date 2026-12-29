@@ -49,6 +49,7 @@
     const CAMPAIGN_2026 = {
         start: '2026-09-27',
         week1End: '2026-10-04', // Week 1 runs 27 Sep - 4 Oct (8 days); then Mon-Sun weeks (matches Code.gs)
+        end: '2026-12-31',      // campaign ends Thu 31 Dec (week 14 = 28-31 Dec)
         goal: 31000,
     };
 
@@ -80,10 +81,11 @@
     function fmtDay(ms) {
         return new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
     }
-    // Start/end (UTC midnight) of campaign week k (1-based), same schedule as Code.gs.
+
     function weekRange(k) {
-        const end = parseUTC(CAMPAIGN_2026.week1End) + 7 * (k - 1) * DAY_MS;
-        const start = k === 1 ? parseUTC(CAMPAIGN_2026.start) : end - 6 * DAY_MS;
+        const normalEnd = parseUTC(CAMPAIGN_2026.week1End) + 7 * (k - 1) * DAY_MS;
+        const start = k === 1 ? parseUTC(CAMPAIGN_2026.start) : normalEnd - 6 * DAY_MS;
+        const end = Math.min(normalEnd, parseUTC(CAMPAIGN_2026.end));
         return { start, end, days: Math.round((end - start) / DAY_MS) + 1 };
     }
 
