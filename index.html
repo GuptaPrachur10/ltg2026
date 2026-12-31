@@ -269,6 +269,28 @@
             },
         };
 
+        // Where the value tag goes: above the latest point, or to its left if there's no room above.
+        // Shared by the tag and the "2025" label so they never overlap.
+        const TAG_H = 28;
+        function endTag(chart) {
+            if (!chart.isDatasetVisible(0)) return null;
+            const data = chart.data.datasets[0].data;
+            const idx = lastIndex(data);
+            if (idx < 0 || !(points[idx].week >= 1)) return null;
+            const p = chart.getDatasetMeta(0).data[idx];
+            const { ctx: c, chartArea } = chart;
+            const text = nf.format(data[idx]);
+            c.save();
+            c.font = "700 13px 'Inter', sans-serif";
+            const w = c.measureText(text).width + 22;
+            c.restore();
+            let x = Math.min(Math.max(p.x - w / 2, chartArea.left), chartArea.right - w);
+            let y = p.y - TAG_H - 14;
+            if (y < chartArea.top) { x = Math.max(chartArea.left, p.x - w - 16); y = p.y - TAG_H / 2; }
+            return { p, text, x, y, w, h: TAG_H };
+        }
+        const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
         // Pulsing "live" dot on the latest point + value tag.
         const endMarkersPlugin = {
             id: 'endMarkers',
@@ -297,14 +319,9 @@
                 c.restore();
 
                 // Tag
-                const text = nf.format(data[idx]);
+                const { text, x, y, w, h: th } = endTag(chart);
                 c.save();
                 c.font = "700 13px 'Inter', sans-serif";
-                const w = c.measureText(text).width + 22;
-                const th = 28;
-                let x = Math.min(Math.max(p.x - w / 2, chartArea.left), chartArea.right - w);
-                let y = p.y - th - 14;
-                if (y < chartArea.top) y = p.y + 14;
                 c.beginPath();
                 c.roundRect(x, y, w, th, 14);
                 c.fillStyle = COLORS.gold;
@@ -337,8 +354,16 @@
                 c.fillStyle = COLORS.legend;
                 c.textAlign = 'right';
                 c.textBaseline = 'bottom';
-                const x = Math.min(p.x, chartArea.right) - 4;
-                const y = Math.max(p.y - 8, chartArea.top + 14);
+                const tw = c.measureText('2025').width, lh = 15;
+                let x = Math.min(p.x, chartArea.right) - 4;
+                let y = Math.max(p.y - 8, chartArea.top + 14);
+                // Keep clear of this year's value tag: try below the line, then left of the tag.
+                const tag = endTag(chart);
+                const box = () => ({ x: x - tw - 2, y: y - lh - 2, w: tw + 4, h: lh + 4 });
+                if (tag && overlaps(box(), tag)) {
+                    y = Math.min(p.y + 8 + lh, chartArea.bottom - 2);
+                    if (overlaps(box(), tag)) { x = tag.x - 8; y = Math.max(p.y - 8, chartArea.top + 14); }
+                }
                 c.fillText('2025', x, y);
                 c.restore();
             },
@@ -435,7 +460,7 @@
                     },
                     y: {
                         beginAtZero: true,
-                        suggestedMax: CAMPAIGN_2026.goal * 1.08,
+                        suggestedMax: Math.max(CAMPAIGN_2026.goal, total2026) * 1.2,   // room above for the value tag
                         grid: { color: COLORS.grid },
                         border: { display: false },
                         ticks: {
@@ -456,14 +481,34 @@
         })();
     }
 
+    // Final 2026 campaign results, frozen from the Apps Script on 2026-12-31.
+    // The campaign is over, so the page no longer fetches anything.
+    const FINAL_2026 = {
+        campaignYear: "2026-2027",
+        lastUpdated: "2026-12-31T15:20:04.849Z",
+        weeks: [
+            {"weekNumber": 1, "total": 1116, "breakdown": {"Small": 895, "Medium": 14, "Premium": 45, "Arabic": 61, "Indian": 4}},
+            {"weekNumber": 2, "total": 1591, "breakdown": {"Small": 1277, "Medium": 102, "Premium": 38, "Other": 10, "Indian": 5, "Arabic": 32}},
+            {"weekNumber": 3, "total": 563, "breakdown": {"Small": 466, "Medium": 18, "Premium": 22, "Indian": 2, "Arabic": 2}},
+            {"weekNumber": 4, "total": 883, "breakdown": {"Small": 634, "Medium": 142, "Premium": 7, "Arabic": 15}},
+            {"weekNumber": 5, "total": 711.5, "breakdown": {"Small": 228, "Medium": 291, "Premium": 7, "Arabic": 26}},
+            {"weekNumber": 6, "total": 1039, "breakdown": {"Small": 502, "Medium": 336, "Arabic": 17, "Premium": 5, "Indian": 1}},
+            {"weekNumber": 7, "total": 490.5, "breakdown": {"Small": 311, "Medium": 105, "Premium": 7, "Arabic": 1}},
+            {"weekNumber": 8, "total": 1054.5, "breakdown": {"Small": 692, "Medium": 157, "Other": 25, "Premium": 23, "Arabic": 33}},
+            {"weekNumber": 9, "total": 981, "breakdown": {"Medium": 228, "Small": 519, "Other": 30, "Premium": 23, "Arabic": 13, "Indian": 8}},
+            {"weekNumber": 10, "total": 2077, "breakdown": {"Small": 1378, "Medium": 354, "Premium": 26, "Arabic": 20, "Indian": 10, "Other": 60}},
+            {"weekNumber": 11, "total": 11366, "breakdown": {"Small": 4986, "Medium": 2356, "Premium": 240, "Arabic": 122, "Indian": 1561, "Other": 443}},
+            {"weekNumber": 12, "total": 4472, "breakdown": {"Small": 3210, "Medium": 348, "Premium": 82, "Arabic": 19, "Indian": 54, "Other": 421}},
+            {"weekNumber": 13, "total": 6606.5, "breakdown": {"Other": 52, "Small": 5358, "Medium": 709, "Premium": 34, "Arabic": 13, "Indian": 18}},
+            {"weekNumber": 14, "total": 184.5, "breakdown": {"Small": 8, "Premium": 6, "Indian": 134, "Other": 12, "Medium": 5, "Arabic": 5}}
+        ],
+    };
+
     async function init() {
         let weekly2026 = null;
         let breakdown2026 = null;
         try {
-            const config = await (await fetch('config.json')).json();
-            const response = await fetch(config.GOOGLE_APP_SCRIPT_URL);
-            if (!response.ok) throw new Error('Could not fetch data from Google Apps Script');
-            const payload = await response.json();
+            const payload = FINAL_2026; // final campaign numbers (no backend needed any more)
             weekly2026 = payload.weeks.map(w => w.total);
             breakdown2026 = payload.weeks.map(w => w.breakdown || null);
         } catch (error) {
