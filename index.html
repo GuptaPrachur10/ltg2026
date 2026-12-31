@@ -272,8 +272,10 @@
         // Where the value tag goes: above the latest point, or to its left if there's no room above.
         // Shared by the tag and the "2025" label so they never overlap.
         const TAG_H = 28;
+        // Phones: the chart is too narrow for the tag (the total is already shown in "Done so far").
+        const isNarrow = chart => chart.width < 560;
         function endTag(chart) {
-            if (!chart.isDatasetVisible(0)) return null;
+            if (!chart.isDatasetVisible(0) || isNarrow(chart)) return null;
             const data = chart.data.datasets[0].data;
             const idx = lastIndex(data);
             if (idx < 0 || !(points[idx].week >= 1)) return null;
@@ -318,8 +320,10 @@
                 c.stroke();
                 c.restore();
 
-                // Tag
-                const { text, x, y, w, h: th } = endTag(chart);
+                // Tag (not on phones)
+                const tag = endTag(chart);
+                if (!tag) return;
+                const { text, x, y, w, h: th } = tag;
                 c.save();
                 c.font = "700 13px 'Inter', sans-serif";
                 c.beginPath();
@@ -357,6 +361,8 @@
                 const tw = c.measureText('2025').width, lh = 15;
                 let x = Math.min(p.x, chartArea.right) - 4;
                 let y = Math.max(p.y - 8, chartArea.top + 14);
+                // Phones: put "2025" under its line, clear of this year's end dot.
+                if (isNarrow(chart)) y = Math.min(p.y + 8 + lh, chartArea.bottom - 2);
                 // Keep clear of this year's value tag: try below the line, then left of the tag.
                 const tag = endTag(chart);
                 const box = () => ({ x: x - tw - 2, y: y - lh - 2, w: tw + 4, h: lh + 4 });
